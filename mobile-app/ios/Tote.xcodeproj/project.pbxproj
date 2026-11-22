@@ -9,14 +9,18 @@
 /* Begin PBXBuildFile section */
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
 		2030134A5E1B44FE9DCC244F /* ShareExtensionViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7670E6ADF20F4A3B89F5F46A /* ShareExtensionViewController.swift */; };
+		37977EB497909B25191B2B0E /* AppGroupModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 26D49E19860E079EE52E7C0E /* AppGroupModule.m */; };
 		3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */; };
 		53557097CD4DE867C0431924 /* libPods-Tote.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 74DB049507CD534E52E953A3 /* libPods-Tote.a */; };
 		9C49C9431DE54CECAD1E8BDD /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 98BB9383344429C1825AB71D /* PrivacyInfo.xcprivacy */; };
 		A115999D97087669B5BAC3C3 /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4A3CE0BA88FE4C0F3E00659 /* ExpoModulesProvider.swift */; };
 		A11A639F5CF441CEB9B98661 /* ToteShareExtension.appex in Copy Files */ = {isa = PBXBuildFile; fileRef = C4AC89E1B0E64CA7A275ECE5 /* ToteShareExtension.appex */; };
 		A59DEBB0558D985DBD7D97CD /* libPods-ToteShareExtension.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 3173AC7505A9D000C3C84D01 /* libPods-ToteShareExtension.a */; };
+		A6FDB8FE63C40D5B1BE7311B /* AppGroupModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 26D49E19860E079EE52E7C0E /* AppGroupModule.m */; };
 		BB2F792D24A3F905000567C9 /* Expo.plist in Resources */ = {isa = PBXBuildFile; fileRef = BB2F792C24A3F905000567C9 /* Expo.plist */; };
 		BCAD44A41E7C5956292E12CC /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16706177A402387816153E92 /* ExpoModulesProvider.swift */; };
+		D91EC38759C49AC527A92888 /* AppGroupModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A8A0F93A2EB76495B73B1FB /* AppGroupModule.swift */; };
+		DD393EF32AA7A5988FD5079D /* AppGroupModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A8A0F93A2EB76495B73B1FB /* AppGroupModule.swift */; };
 		F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11748412D0307B40044C1D9 /* AppDelegate.swift */; };
 		F11748442D0307B40044C1D9 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11748432D0307B40044C1D9 /* SceneDelegate.swift */; };
 /* End PBXBuildFile section */
@@ -60,6 +64,8 @@
 		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = Tote/Images.xcassets; sourceTree = "<group>"; };
 		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = Tote/Info.plist; sourceTree = "<group>"; };
 		16706177A402387816153E92 /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-ToteShareExtension/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
+		1A8A0F93A2EB76495B73B1FB /* AppGroupModule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppGroupModule.swift; path = Tote/AppGroupModule.swift; sourceTree = "<group>"; };
+		26D49E19860E079EE52E7C0E /* AppGroupModule.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; name = AppGroupModule.m; path = Tote/AppGroupModule.m; sourceTree = "<group>"; };
 		3173AC7505A9D000C3C84D01 /* libPods-ToteShareExtension.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-ToteShareExtension.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		4137EA235C844F82848BBBAC /* ToteShareExtension.entitlements */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = ToteShareExtension.entitlements; path = ToteShareExtension.entitlements; sourceTree = "<group>"; };
 		48584C790D2CF36D8E34085C /* Pods-Tote.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Tote.release.xcconfig"; path = "Target Support Files/Pods-Tote/Pods-Tote.release.xcconfig"; sourceTree = "<group>"; };
@@ -110,6 +116,8 @@
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */,
+				1A8A0F93A2EB76495B73B1FB /* AppGroupModule.swift */,
+				26D49E19860E079EE52E7C0E /* AppGroupModule.m */,
 			);
 			name = Tote;
 			sourceTree = "<group>";
@@ -640,6 +648,8 @@
 				F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */,
 				F11748442D0307B40044C1D9 /* SceneDelegate.swift in Sources */,
 				A115999D97087669B5BAC3C3 /* ExpoModulesProvider.swift in Sources */,
+				DD393EF32AA7A5988FD5079D /* AppGroupModule.swift in Sources */,
+				A6FDB8FE63C40D5B1BE7311B /* AppGroupModule.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -649,6 +659,8 @@
 			files = (
 				2030134A5E1B44FE9DCC244F /* ShareExtensionViewController.swift in Sources */,
 				BCAD44A41E7C5956292E12CC /* ExpoModulesProvider.swift in Sources */,
+				D91EC38759C49AC527A92888 /* AppGroupModule.swift in Sources */,
+				37977EB497909B25191B2B0E /* AppGroupModule.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

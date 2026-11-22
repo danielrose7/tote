@@ -58,6 +58,10 @@ Prebuild rewrites the pbxproj and Podfile and silently drops hand-made settings.
 Check `git diff` for all of these and restore them:
 
 - The `[Tote] Check iOS overrides in sync` phase on both targets (above).
+- `Tote/AppGroupModule.swift` and `.m` in the **Sources of both targets**. The share
+  extension calls it for the collections list, the capture queue and "Open Tote";
+  without it the share sheet always shows "Sign in to save" and its button does
+  nothing. (Lost to prebuild in 4965bea; unnoticed until 1.3.0.)
 - `DEVELOPMENT_TEAM` on both targets, every configuration.
 - `PrivacyInfo.xcprivacy` in the Tote target's Resources phase.
 - `IPHONEOS_DEPLOYMENT_TARGET = 17.0` on `ToteShareExtension` (the plugin writes
