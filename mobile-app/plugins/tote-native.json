@@ -1,0 +1,7 @@
+{
+  "teamId": "8RCZXVFHYN",
+  "shareExtensionDeploymentTarget": "17.0",
+  "checkPhaseName": "[Tote] Check iOS overrides in sync",
+  "targets": ["Tote", "ToteShareExtension"],
+  "sharedSources": ["Tote/AppGroupModule.swift", "Tote/AppGroupModule.m"]
+}

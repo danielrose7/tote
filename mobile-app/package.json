@@ -5,6 +5,7 @@
   "scripts": {
     "ios:sync-overrides": "node ./scripts/sync-ios-overrides.mjs",
     "ios:check-overrides": "node ./scripts/check-ios-overrides.mjs",
+    "ios:prebuild": "expo prebuild --clean --platform ios --no-install && cd ios && pod install",
     "start": "expo start --dev-client --localhost",
     "start:clear": "expo start --dev-client --localhost --clear",
     "start:lan": "expo start --dev-client --lan",

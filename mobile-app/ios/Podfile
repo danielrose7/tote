@@ -1,3 +1,4 @@
+require_relative '../plugins/podfile-post-install'
 require File.join(File.dirname(`node --print "require.resolve('expo/package.json')"`), "scripts/autolinking")
 require File.join(File.dirname(`node --print "require.resolve('react-native/package.json')"`), "scripts/react_native_pods")
 
@@ -72,41 +73,7 @@ target 'Tote' do
       end
     end
 # @generated end post-install-build-settings
-
-    # Xcode's build-script sandboxing breaks some CocoaPods script build
-    # phases (Hermes replacement, RN codegen) used here.
-    installer.pods_project.targets.each do |target|
-      target.build_configurations.each do |config|
-        config.build_settings['ENABLE_USER_SCRIPT_SANDBOXING'] = 'NO'
-      end
-    end
-
-    # Xcode 27 rejects deployment targets below iOS 15 as a hard error, and
-    # several pods (GoogleSignIn, SDWebImage, AppAuth, Promises, ...) still
-    # declare 9.0–13.4. Raise those to 15.0; the app itself targets 17.0, so
-    # this changes nothing about where it runs.
-    installer.pods_project.targets.each do |target|
-      target.build_configurations.each do |config|
-        current = config.build_settings['IPHONEOS_DEPLOYMENT_TARGET']
-        if current && Gem::Version.new(current) < Gem::Version.new('15.0')
-          config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
-        end
-      end
-    end
-
-    # expo-sqlite vendors its own sqlite3.h (symbols renamed to exsqlite3_*)
-    # as a *project* header, so it's on no search path. When Swift builds the
-    # ExpoSQLite clang module, the umbrella's `#import "sqlite3.h"` then falls
-    # through to the iOS SDK's sqlite3.h, and every exsqlite3_* call fails with
-    # "cannot find in scope". Put the pod's own directory ahead of the SDK.
-    installer.pods_project.targets.each do |target|
-      next unless target.name == 'ExpoSQLite'
-      target.build_configurations.each do |config|
-        config.build_settings['HEADER_SEARCH_PATHS'] = '$(inherited) "${PODS_TARGET_SRCROOT}"'
-      end
-    end
-
-    installer.pods_project.save
+    tote_post_install(installer)
   end
 end
 

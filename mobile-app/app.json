@@ -10,6 +10,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "tools.tote.app",
+      "appleTeamId": "8RCZXVFHYN",
       "associatedDomains": [
         "applinks:tote.tools"
       ],
@@ -19,6 +20,7 @@
       }
     },
     "plugins": [
+      "./plugins/withToteNative",
       "@clerk/expo",
       "@clerk/expo-google-signin",
       "expo-apple-authentication",
