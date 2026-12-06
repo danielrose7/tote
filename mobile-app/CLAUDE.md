@@ -227,6 +227,15 @@ The share extension (`index.share.tsx`) runs in a separate iOS process. It:
 
 Auth is shared via Keychain access group `group.tools.tote.app`.
 
+## WebView Extractor
+
+`SaveProductSheet`, `HeadlessExtractor` and `CollectionDetailScreen` inject
+`getExtractorScript()` from `src/lib/extractor.ts`, never a hardcoded script. It is the
+newest signed copy of the extractor: either the one bundled in the app
+(`src/lib/extractorBundle.generated.ts`, generated; don't edit) or one downloaded from
+`tote.tools/extractor/v1.json`. Extractor fixes ship from `chrome-extension/` with
+`pnpm extractor:release` and a push, with no app release. See the root `CLAUDE.md`.
+
 ## Invite Links
 
 Invite links use the format: `https://tote.tools/invite/{token}`

@@ -12,7 +12,9 @@
     "test": "vitest",
     "test:run": "vitest run",
     "corpus:sync": "npx tsx scripts/sync-corpus.ts",
-    "corpus:benchmark": "npx tsx scripts/benchmark-cf.ts"
+    "corpus:benchmark": "npx tsx scripts/benchmark-cf.ts",
+    "extractor:release": "node scripts/webview-extractor.mjs release",
+    "extractor:check": "node scripts/webview-extractor.mjs check"
   },
   "dependencies": {
     "@clerk/chrome-extension": "^3.1.77",

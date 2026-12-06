@@ -127,9 +127,10 @@ Problem sites that were originally failing:
   retailer: `../docs/PLATFORM_METADATA_PATTERNS.md#large-retailers-host-aware-adapters`.
   Fixtures in `src/lib/extractors/__fixtures__/retailers.ts` mirror the real DOM —
   add one per new adapter, with the decoys that fooled the old code.
-- **Mobile parity**: `src/lib/extractors/mobileParity.test.ts` runs the iOS
-  WebView script (`../mobile-app/src/lib/extractorScript.ts`) against the same
-  fixtures, so a fix ported to only one side fails `pnpm test`.
+- **iOS WebView build**: `src/lib/extractors/webview.ts` is the entry the iOS app
+  runs; `scripts/webview-extractor.mjs` compiles and signs it. `mobileParity.test.ts`
+  runs the compiled script against the same fixtures, and `webviewArtifact.test.ts`
+  fails if it is stale.
 - **Extraction Logic**: `src/lib/extractors/index.ts`
   - `extractMetadata()` - Main entry point for DOM extraction
   - `extractPriceFromDOM()` - Handles price extraction from multiple patterns
@@ -150,9 +151,12 @@ Problem sites that were originally failing:
   these are imported under `*Request` aliases. An unaliased import is shadowed
   by the handler and recurses instead of calling the API.
 
-## Extraction Logic — Keep Two Files in Sync
+## Extraction Logic — Release to iOS
 
-Any fix to `src/lib/extractors/index.ts` must also be applied to `../mobile-app/src/lib/extractorScript.ts`. See the root `CLAUDE.md` for details.
+The iOS app runs a compiled, signed copy of this extractor that it downloads from
+tote.tools. After any change to `src/lib/extractors/`, run `pnpm extractor:release`
+and commit the two generated files; pushing to `main` ships it to devices without an
+App Store release. See the root `CLAUDE.md` for details.
 
 ## Common Issues
 

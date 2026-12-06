@@ -6,7 +6,6 @@
 // returns whatever it finds. extractMetadata() prefers these values over the
 // generic JSON-LD / OG / DOM pipeline, and falls back to it field-by-field.
 //
-// Mirrored in mobile-app/src/lib/extractorScript.ts (siteAdapters) — keep in sync.
 // Selector notes and sample products: docs/PLATFORM_METADATA_PATTERNS.md.
 import { extractPriceFromText, resolveUrl } from "./shared";
 import type { ExtractedMetadata } from "./types";

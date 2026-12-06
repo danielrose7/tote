@@ -52,6 +52,7 @@ import {
   setupDatabase,
   upsertCollections,
 } from './src/lib/localDb';
+import { startExtractorUpdates } from './src/lib/extractor';
 import { IDEAL_TILE_WIDTH, useGridLayout } from './src/lib/layout';
 import type { RootStackParamList } from './src/navigation/types';
 import { Providers } from './src/providers';
@@ -1393,6 +1394,11 @@ function AuthScreen() {
 }
 
 export default function App() {
+  // Keep the WebView extractor current; see src/lib/extractor.ts.
+  useEffect(() => {
+    startExtractorUpdates();
+  }, []);
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <Providers>

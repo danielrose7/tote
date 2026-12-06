@@ -1,5 +1,5 @@
 // Helpers shared by the generic extractor (index.ts) and the per-site
-// adapters (sites.ts). Mirrored in mobile-app/src/lib/extractorScript.ts.
+// adapters (sites.ts).
 
 // Currency symbols and their codes
 export const CURRENCY_MAP: Record<string, string> = {

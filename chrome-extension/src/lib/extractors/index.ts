@@ -1,6 +1,5 @@
-// TODO: This extraction logic is duplicated in mobile-app/src/lib/extractorScript.ts
-// (hand-ported to ES5 for WebView injection). Any fixes here must be manually
-// applied there too. Consider extracting to a shared package to avoid drift.
+// The iOS app and the extraction worker run a compiled copy of this extractor
+// (see webview.ts). After changing it, run `pnpm extractor:release`.
 import type {
 	ExtractedMetadata,
 	ExtractionResult,

@@ -6,6 +6,13 @@
     "useIgnoreFile": true,
     "defaultBranch": "main"
   },
+  "files": {
+    "includes": [
+      "**",
+      "!**/*.generated.ts",
+      "!public/extractor"
+    ]
+  },
   "linter": {
     "enabled": true,
     "rules": {

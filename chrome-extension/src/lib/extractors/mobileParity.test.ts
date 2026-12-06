@@ -1,8 +1,8 @@
-// Runs the hand-ported ES5 extractor that the iOS app injects into its WebView
-// (mobile-app/src/lib/extractorScript.ts) against the same retailer fixtures
-// as the extension, so the two copies can't silently drift on these pages.
+// Runs the compiled WebView extractor exactly as the iOS app injects it (the
+// signed script bundled in mobile-app/src/lib/extractorBundle.generated.ts, which
+// webviewArtifact.test.ts checks is current) against the retailer fixtures.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { extractorScript } from "../../../../mobile-app/src/lib/extractorScript";
+import { bundledExtractor } from "../../../../mobile-app/src/lib/extractorBundle.generated";
 import { retailerFixtures } from "./__fixtures__/retailers";
 
 const originalLocation = window.location;
@@ -46,9 +46,9 @@ function installBridge(): MobileMessage[] {
 	return messages;
 }
 
-// Equivalent of the app's webViewRef.injectJavaScript(extractorScript).
+// Equivalent of the app's webViewRef.injectJavaScript(getExtractorScript()).
 function inject() {
-	new Function(extractorScript)();
+	new Function(bundledExtractor.script)();
 }
 
 function runMobileScript(): MobileMessage[] {

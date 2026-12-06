@@ -307,8 +307,8 @@ Quick reference for how different platforms typically structure their product me
 Big retailers don't run a commerce platform we can detect, often ship no Product
 JSON-LD, and surround the product with sponsored carousels whose prices and
 thumbnails fool the generic heuristics. They get a per-host adapter in
-`chrome-extension/src/lib/extractors/sites.ts` (mirrored in
-`mobile-app/src/lib/extractorScript.ts`). When a host matches, its values win and the
+`chrome-extension/src/lib/extractors/sites.ts` (compiled into the iOS app's WebView
+extractor by `pnpm extractor:release`). When a host matches, its values win and the
 generic DOM price/image heuristics are skipped; JSON-LD and og: still fill gaps.
 
 Verified live against 5 products each (Nov 2026). Fixtures:

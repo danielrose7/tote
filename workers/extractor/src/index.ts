@@ -1,24 +1,27 @@
 import type { Page } from "@cloudflare/puppeteer";
 import puppeteer from "@cloudflare/puppeteer";
-import { extractorScript } from "../../../mobile-app/src/lib/extractorScript";
+import { bundledExtractor } from "../../../mobile-app/src/lib/extractorBundle.generated";
 
 interface Env {
 	BROWSER: Fetcher;
 	EXTRACTOR_SECRET: string;
 }
 
-// Adapt extractorScript (mobile WebView variant) for page.evaluate():
-// replace ReactNativeWebView.postMessage calls with return statements.
-const evaluateScript = extractorScript
-	.replace(
-		"window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'METADATA_RESULT', data: result }));",
-		"return result;",
-	)
-	.replace(
-		"window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'METADATA_ERROR', error: String(e) }));",
-		"return null;",
-	)
-	.replace("\ntrue; // required by injectJavaScript\n", "");
+// Run the compiled WebView extractor (chrome-extension/src/lib/extractors/webview.ts,
+// the same script the iOS app injects) under page.evaluate(): stand in for the
+// app's ReactNativeWebView bridge and resolve with the first message it posts.
+// The script waits up to 4s for client-rendered retailer prices on its own; the
+// timeout guarantees every evaluate settles. Clearing __toteExtractorWatch lets
+// a repeat evaluate on the same page start a fresh run instead of returning
+// silently behind the previous one.
+const evaluateScript = `new Promise(function (resolve) {
+	window.__toteExtractorWatch = undefined;
+	window.ReactNativeWebView = { postMessage: function (m) { resolve(JSON.parse(m)); } };
+	setTimeout(function () { resolve(null); }, 5000);
+	${bundledExtractor.script}
+}).then(function (msg) {
+	return msg && msg.type === "METADATA_RESULT" ? msg.data : null;
+})`;
 
 // ── Challenge bypass helpers ────────────────────────────────────────────────
 

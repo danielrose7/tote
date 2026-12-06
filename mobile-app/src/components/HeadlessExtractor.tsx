@@ -10,7 +10,7 @@ import { useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { updateNode } from '../lib/api';
-import { extractorScript } from '../lib/extractorScript';
+import { getExtractorScript } from '../lib/extractor';
 
 export type EnrichJob = {
   nodeId: string;
@@ -38,7 +38,7 @@ export function HeadlessExtractor({
   }
 
   function handleLoadEnd() {
-    webViewRef.current?.injectJavaScript(extractorScript);
+    webViewRef.current?.injectJavaScript(getExtractorScript());
   }
 
   async function handleMessage(event: WebViewMessageEvent) {

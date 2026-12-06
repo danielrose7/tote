@@ -235,7 +235,7 @@ function ShareExtension(props: Props) {
     let didSave = false;
     try {
       // Always enqueue — the main app saves immediately, then fills in title,
-      // image and price with the WebView extractor (src/lib/extractorScript.ts).
+      // image and price with the WebView extractor (src/lib/extractor.ts).
       const capture = JSON.stringify({
         url,
         title,

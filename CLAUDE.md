@@ -86,16 +86,34 @@ the `/api/v2` routes and agent tools. Add new operations there rather than writi
   URL locally; `MCP_WRITE_SCOPE` makes writes need a separately approved scope.
 - Manual test plan: [docs/AGENT_TOOLS_TESTING.md](./docs/AGENT_TOOLS_TESTING.md).
 
-## Extraction Logic — Keep Two Files in Sync
+## Extraction Logic — One Source, Released Without an App Update
 
-The extraction logic lives in two places and **must stay in sync**:
+There is one extractor: `chrome-extension/src/lib/extractors/` (TypeScript). The extension
+runs it as a content script. Everything else runs a compiled copy of
+`chrome-extension/src/lib/extractors/webview.ts`, built by
+`chrome-extension/scripts/webview-extractor.mjs`:
 
-1. `chrome-extension/src/lib/extractors/index.ts` — TypeScript, runs as a content script in the browser
-2. `mobile-app/src/lib/extractorScript.ts` — Hand-ported ES5, injected into a WebView via `injectJavaScript()`
+- **iOS app** — injects it into a hidden WebView. Extraction runs on the device; only the
+  script is downloaded. `mobile-app/src/lib/extractor.ts` fetches
+  `https://tote.tools/extractor/v1.json` (served from `public/extractor/v1.json`) on launch
+  and on foreground (at most every 6h), and runs it only if its Ed25519 signature verifies
+  against `mobile-app/src/lib/extractorPublicKey.ts` and it is newer than what it has.
+  Otherwise it uses the copy bundled in the app (`extractorBundle.generated.ts`).
+- **Cloudflare worker** (`workers/extractor`) — runs the bundled copy under `page.evaluate()`.
+  Deployed separately with `wrangler deploy`.
 
-**Rule: any fix or improvement to extraction logic in one file must be applied to the other.**
+**After changing extraction logic**, in `chrome-extension/`:
 
-The mobile script is a template literal (backtick string), so regex backslashes need double-escaping (`\\d` instead of `\d`). Logic, helper names, and comments should otherwise match as closely as possible.
+1. `pnpm test:run` — `mobileParity.test.ts` runs the compiled script against the retailer fixtures.
+2. `pnpm extractor:release` — rebuilds, bumps the version and signs. Needs the private key at
+   `~/.config/tote/extractor-signing-key.pem` (or `$TOTE_EXTRACTOR_SIGNING_KEY`); it is not in the repo.
+3. Commit both generated files and push to `main`. Apps pick the new script up on their next
+   launch; no App Store release. `webviewArtifact.test.ts` fails if step 2 was skipped.
+
+The script ↔ app message contract (`METADATA_RESULT` / `METADATA_ERROR` and the fields the
+app reads) is **protocol 1**. A change old apps can't handle needs `PROTOCOL = 2` in both
+`webview-extractor.mjs` and `extractor.ts`, which publishes `v2.json` alongside `v1.json`.
+Keep releasing `v1.json` for older apps until they've updated.
 
 ## Commands
 

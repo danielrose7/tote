@@ -64,7 +64,7 @@ import {
   fetchCollectionDetail,
   getTokenWithRetry,
 } from '../lib/api';
-import { extractorScript } from '../lib/extractorScript';
+import { getExtractorScript } from '../lib/extractor';
 import { formatPrice } from '../lib/formatPrice';
 import {
   IDEAL_TILE_WIDTH,
@@ -150,7 +150,7 @@ function ProductRefresher({
   }
 
   function handleLoadEnd() {
-    webViewRef.current?.injectJavaScript(extractorScript);
+    webViewRef.current?.injectJavaScript(getExtractorScript());
   }
 
   async function handleMessage(event: WebViewMessageEvent) {

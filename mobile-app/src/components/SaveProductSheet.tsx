@@ -24,7 +24,7 @@ import {
   fetchCollections,
   getTokenWithRetry,
 } from '../lib/api';
-import { extractorScript } from '../lib/extractorScript';
+import { getExtractorScript } from '../lib/extractor';
 import { formatPrice } from '../lib/formatPrice';
 import { normalizeUrl } from '../lib/normalizeUrl';
 import { CollectionPicker } from './CollectionPicker';
@@ -139,7 +139,7 @@ export function SaveProductSheet({
   }
 
   function handleLoadEnd() {
-    webViewRef.current?.injectJavaScript(extractorScript);
+    webViewRef.current?.injectJavaScript(getExtractorScript());
   }
 
   async function handleSave(
