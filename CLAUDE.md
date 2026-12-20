@@ -95,7 +95,7 @@ runs it as a content script. Everything else runs a compiled copy of
 
 - **iOS app** — injects it into a hidden WebView. Extraction runs on the device; only the
   script is downloaded. `mobile-app/src/lib/extractor.ts` fetches
-  `https://tote.tools/extractor/v1.json` (served from `public/extractor/v1.json`) on launch
+  `https://tote.tools/extractor/v2.json` (served from `public/extractor/`; 1.3.x apps fetch `v1.json`) on launch
   and on foreground (at most every 6h), and runs it only if its Ed25519 signature verifies
   against `mobile-app/src/lib/extractorPublicKey.ts` and it is newer than what it has.
   Otherwise it uses the copy bundled in the app (`extractorBundle.generated.ts`).
@@ -110,10 +110,19 @@ runs it as a content script. Everything else runs a compiled copy of
 3. Commit both generated files and push to `main`. Apps pick the new script up on their next
    launch; no App Store release. `webviewArtifact.test.ts` fails if step 2 was skipped.
 
-The script ↔ app message contract (`METADATA_RESULT` / `METADATA_ERROR` and the fields the
-app reads) is **protocol 1**. A change old apps can't handle needs `PROTOCOL = 2` in both
-`webview-extractor.mjs` and `extractor.ts`, which publishes `v2.json` alongside `v1.json`.
-Keep releasing `v1.json` for older apps until they've updated.
+One script speaks two message protocols, chosen by whether the app sets
+`window.__toteExtractorProtocol` before injecting it (`webview.ts`):
+
+- **Protocol 1** — apps before 1.4 and the Cloudflare worker. Injected on load end; posts
+  exactly one `METADATA_RESULT` / `METADATA_ERROR`. These apps treat the first message as
+  final, so this mode must never post anything else.
+- **Protocol 2** — the current app. Injected at document start; posts `METADATA_PARTIAL`
+  as title, image and price appear, then one final result.
+
+`pnpm extractor:release` signs the same script into `v1.json` and `v2.json` (the protocol
+is part of the signed bytes). A change old apps can't handle needs a new protocol: add it
+to `PROTOCOLS` in `webview-extractor.mjs` and bump `PROTOCOL` in `extractor.ts`. Keep
+publishing the older files until those apps are gone.
 
 ## Commands
 

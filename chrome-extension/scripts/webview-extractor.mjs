@@ -3,8 +3,10 @@
  * Builds the iOS app's WebView extractor from the extension's TypeScript
  * extractor (src/lib/extractors/webview.ts), signs it, and writes it to:
  *
- *   ../public/extractor/v1.json                          hosted at tote.tools; apps download it
- *   ../mobile-app/src/lib/extractorBundle.generated.ts   bundled fallback, same signed payload
+ *   ../public/extractor/v1.json, v2.json                 hosted at tote.tools; apps download the
+ *                                                        one for their protocol
+ *   ../mobile-app/src/lib/extractorBundle.generated.ts   bundled fallback: the current
+ *                                                        protocol's signed payload
  *
  * Usage (from chrome-extension/):
  *   pnpm extractor:release    build; if the script changed, bump the version and sign it
@@ -24,17 +26,26 @@ import { fileURLToPath } from "node:url";
 import { build } from "vite";
 
 /**
- * The message contract between the script and the app (METADATA_RESULT /
- * METADATA_ERROR and the fields the app reads). Bump it, and the hosted file
- * name, only for a change old apps can't handle; old apps keep fetching v1.
+ * The message contracts between the script and the app. One script speaks all
+ * of them (webview.ts picks by `window.__toteExtractorProtocol`), and it is
+ * signed once per protocol into v<N>.json, because the protocol is part of the
+ * signed bytes and each app only adopts its own.
+ *
+ * - 1: one METADATA_RESULT / METADATA_ERROR, injected on load end. Apps < 1.4.
+ * - 2: METADATA_PARTIAL updates, then one final result, injected at document start.
+ *
+ * Add a protocol only for a change old apps can't handle, and keep publishing
+ * the older ones until those apps are gone.
  */
-export const PROTOCOL = 1;
+export const PROTOCOLS = [1, 2];
+/** The protocol of the app in this repo; its payload is the bundled fallback. */
+export const PROTOCOL = PROTOCOLS[PROTOCOLS.length - 1];
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const extensionRoot = path.resolve(here, "..");
 const repoRoot = path.resolve(extensionRoot, "..");
 const entry = path.join(extensionRoot, "src/lib/extractors/webview.ts");
-export const hostedPath = path.join(repoRoot, `public/extractor/v${PROTOCOL}.json`);
+export const hostedPathFor = (protocol) => path.join(repoRoot, `public/extractor/v${protocol}.json`);
 export const bundledPath = path.join(repoRoot, "mobile-app/src/lib/extractorBundle.generated.ts");
 const publicKeyPath = path.join(repoRoot, "mobile-app/src/lib/extractorPublicKey.ts");
 const privateKeyPath =
@@ -79,8 +90,9 @@ export function verifyPayload(payload, publicKey = readPublicKey()) {
 	return verify(null, signedMessage(payload), publicKey, Buffer.from(payload.signature, "base64"));
 }
 
-function readHosted() {
-	return existsSync(hostedPath) ? JSON.parse(readFileSync(hostedPath, "utf8")) : null;
+function readHosted(protocol) {
+	const file = hostedPathFor(protocol);
+	return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
 }
 
 export function renderHosted(payload) {
@@ -105,46 +117,68 @@ export const bundledExtractor = {
 `;
 }
 
-/** Returns a list of problems; empty means both outputs are current and valid. */
+/** Returns a list of problems; empty means every output is current and valid. */
 export async function check() {
 	const script = await buildScript();
-	const hosted = readHosted();
 	const problems = [];
-	if (!hosted) return [`${hostedPath} is missing`];
-	if (hosted.protocol !== PROTOCOL) problems.push(`hosted protocol is ${hosted.protocol}, expected ${PROTOCOL}`);
-	if (hosted.script !== script) problems.push("hosted script is stale: the extractor changed since the last release");
-	if (!verifyPayload(hosted)) problems.push("hosted signature does not verify against extractorPublicKey.ts");
-	const bundled = existsSync(bundledPath) ? readFileSync(bundledPath, "utf8") : "";
-	if (bundled !== renderBundled(hosted)) problems.push(`${path.relative(repoRoot, bundledPath)} does not match the hosted payload`);
+	for (const protocol of PROTOCOLS) {
+		const name = `v${protocol}.json`;
+		const hosted = readHosted(protocol);
+		if (!hosted) {
+			problems.push(`${path.relative(repoRoot, hostedPathFor(protocol))} is missing`);
+			continue;
+		}
+		if (hosted.protocol !== protocol) problems.push(`${name} has protocol ${hosted.protocol}, expected ${protocol}`);
+		if (hosted.script !== script) problems.push(`${name} is stale: the extractor changed since the last release`);
+		if (!verifyPayload(hosted)) problems.push(`${name} signature does not verify against extractorPublicKey.ts`);
+		if (protocol === PROTOCOL) {
+			const bundled = existsSync(bundledPath) ? readFileSync(bundledPath, "utf8") : "";
+			if (bundled !== renderBundled(hosted)) problems.push(`${path.relative(repoRoot, bundledPath)} does not match ${name}`);
+		}
+	}
 	return problems;
 }
 
 async function release() {
 	const script = await buildScript();
-	const previous = readHosted();
-	let payload;
-	if (previous && previous.protocol === PROTOCOL && previous.script === script && verifyPayload(previous)) {
-		payload = previous;
-		console.log(`Extractor unchanged; keeping version ${payload.version}.`);
+	const previous = new Map(PROTOCOLS.map((protocol) => [protocol, readHosted(protocol)]));
+	const unchanged = PROTOCOLS.every((protocol) => {
+		const p = previous.get(protocol);
+		return p && p.protocol === protocol && p.script === script && verifyPayload(p);
+	});
+	let payloads;
+	if (unchanged) {
+		payloads = previous;
+		console.log(`Extractor unchanged; keeping version ${previous.get(PROTOCOL).version}.`);
 	} else {
 		if (!existsSync(privateKeyPath)) {
 			throw new Error(`Signing key not found at ${privateKeyPath} (set TOTE_EXTRACTOR_SIGNING_KEY, or run init-key once).`);
 		}
 		const privateKey = createPrivateKey(readFileSync(privateKeyPath));
 		// Versions only go up: apps ignore anything not newer than what they have.
-		const version = Math.max(Math.floor(Date.now() / 1000), (previous?.version ?? 0) + 1);
-		const unsigned = { protocol: PROTOCOL, version, script };
-		const signature = sign(null, signedMessage(unsigned), privateKey).toString("base64");
-		payload = { ...unsigned, signature };
-		if (!verifyPayload(payload)) {
-			throw new Error("The signing key does not match extractorPublicKey.ts");
+		// Every protocol shares one version, since they carry the same script.
+		const newest = Math.max(0, ...[...previous.values()].map((p) => p?.version ?? 0));
+		const version = Math.max(Math.floor(Date.now() / 1000), newest + 1);
+		payloads = new Map();
+		for (const protocol of PROTOCOLS) {
+			const unsigned = { protocol, version, script };
+			const signature = sign(null, signedMessage(unsigned), privateKey).toString("base64");
+			const payload = { ...unsigned, signature };
+			if (!verifyPayload(payload)) {
+				throw new Error("The signing key does not match extractorPublicKey.ts");
+			}
+			payloads.set(protocol, payload);
 		}
-		console.log(`Signed extractor version ${version} (${script.length} bytes).`);
+		console.log(`Signed extractor version ${version} (${script.length} bytes) for protocols ${PROTOCOLS.join(", ")}.`);
 	}
-	mkdirSync(path.dirname(hostedPath), { recursive: true });
-	writeFileSync(hostedPath, renderHosted(payload));
-	writeFileSync(bundledPath, renderBundled(payload));
-	console.log(`Wrote ${path.relative(repoRoot, hostedPath)} and ${path.relative(repoRoot, bundledPath)}.`);
+	for (const protocol of PROTOCOLS) {
+		const file = hostedPathFor(protocol);
+		mkdirSync(path.dirname(file), { recursive: true });
+		writeFileSync(file, renderHosted(payloads.get(protocol)));
+		console.log(`Wrote ${path.relative(repoRoot, file)}.`);
+	}
+	writeFileSync(bundledPath, renderBundled(payloads.get(PROTOCOL)));
+	console.log(`Wrote ${path.relative(repoRoot, bundledPath)} (protocol ${PROTOCOL}).`);
 	console.log("Push to main to deploy; apps pick it up on their next launch or refresh.");
 }
 
