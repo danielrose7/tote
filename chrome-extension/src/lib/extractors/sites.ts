@@ -154,6 +154,10 @@ const amazon: SiteAdapter = {
 // Next.js app with data-test hooks. The price is fetched client-side after
 // hydration (it depends on the shopper's store), so it is absent from the
 // server HTML — callers that extract on load must wait for it.
+// The price module renders it through a "text-quill" component: the first row's
+// first insert is the current price, followed by "reg" / the regular price and
+// "$x off". [data-test="product-price"] now only exists in the desktop sticky
+// add-to-cart bar, which phones (and the iOS WebView) don't render.
 // og:image tracks the default variant, gallery item 0 tracks the selected one.
 const target: SiteAdapter = {
 	id: "target",
@@ -164,7 +168,11 @@ const target: SiteAdapter = {
 		).map(imgUrl);
 		return {
 			title: text('[data-test="product-title"]'),
-			...priceFrom(['[data-test="product-price"]']),
+			...priceFrom([
+				'[data-test="module-product-detail-price-v2"] [data-test="price-cdui-row"] [data-test="text-quill-insert-0"]',
+				'[data-test="module-product-detail-price-v2"] [data-test="product-price"]',
+				'[data-test="product-price"]',
+			]),
 			imageUrl: imgUrl(
 				document.querySelector('[data-test="image-gallery-item-0"] img'),
 			),

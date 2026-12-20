@@ -218,6 +218,10 @@ function targetPage(opts: {
 	gallery: string[];
 	price: string;
 	regular?: string;
+	/** Legacy markup: price in [data-test="product-price"] inside the module. */
+	legacyPrice?: boolean;
+	/** Desktop sticky add-to-cart bar, which repeats the price. */
+	stickyBar?: boolean;
 }): Pick<RetailerFixture, "url" | "head" | "body"> {
 	const scene7 = (id: string) =>
 		`https://target.scene7.com/is/image/Target/GUEST_${id}`;
@@ -238,16 +242,21 @@ function targetPage(opts: {
     <div class="styles_productDetailContent">
       <h1 data-test="product-title" class="styles_ndsHeading">${opts.h1}</h1>
       <div data-test="module-product-detail-price-v2"><div class="styles_productDetailPrice"><div data-test="price-cdui" class="styles_priceCduiContainer"><div data-test="price-cdui-row" class="h-display-flex">
-        <div data-test="@web/Price/PriceFull" class="styles_priceFullLineHeight"><div><div><span><span data-test="product-price" class="styles_currentPriceFontSize">${opts.price}</span></span></div>
-        ${opts.regular ? `<div><span data-test="product-regular-price" class="styles_regularPrice">reg ${opts.regular}</span></div><div class="styles_sale">Sale</div>` : ""}</div></div>
-      </div></div></div></div>
+        ${
+					opts.legacyPrice
+						? `<div data-test="@web/Price/PriceFull" class="styles_priceFullLineHeight"><div><div><span><span data-test="product-price" class="styles_currentPriceFontSize">${opts.price}</span></span></div>
+        ${opts.regular ? `<div><span data-test="product-regular-price" class="styles_regularPrice">reg ${opts.regular}</span></div><div class="styles_sale">Sale</div>` : ""}</div></div>`
+						: `<div data-test="text-quill"><span data-test="text-quill-insert-0">${opts.price}</span>${opts.regular ? `<span data-test="text-quill-insert-1">reg</span><span data-test="text-quill-insert-2">${opts.regular}</span>` : ""}</div>`
+				}
+      </div>${opts.regular ? `<div data-test="price-cdui-row"><div data-test="text-quill"><span data-test="text-quill-insert-0">$9.99 off</span></div></div>` : ""}</div></div></div>
       <button data-test="shippingButton" type="button">Add to cart</button>
     </div>
   </div>
   <section data-test="@web/Recommendations"><h2>Similar items</h2><ul>
     <li data-test="@web/site-top-of-funnel/ProductCardWrapper"><a href="/p/other/-/A-1"><img alt="" src="${scene7("00000000-rec1")}?wid=300"></a><div data-test="current-price"><span>$24.99</span></div></li>
   </ul></section>
-</main>`,
+</main>
+${opts.stickyBar ? `<div data-test="sticky-atc"><div><div data-test="@web/Price/PriceFull"><div><span><span data-test="product-price">${opts.price}</span></span></div></div></div></div>` : ""}`,
 	};
 }
 
@@ -267,6 +276,7 @@ const targetFixtures: RetailerFixture[] = [
 			],
 			price: "$89.99",
 			regular: "$150.00",
+			stickyBar: true,
 		}),
 		expected: {
 			title: 'Nourison 23" Distressed Beige Ceramic Urn Table Lamp',
@@ -289,6 +299,7 @@ const targetFixtures: RetailerFixture[] = [
 				"f7d5ddbd-322a-4e87-b2c3-90cd4a40e8dd",
 			],
 			price: "$50.00",
+			legacyPrice: true,
 		}),
 		expected: {
 			title: "Turned Metal Collection Table Lamp Black - Threshold™",
