@@ -4,10 +4,14 @@
  * Extraction always runs on the device: the script is injected into a hidden
  * WebView. What can change remotely is the script itself. It's built from the
  * Chrome extension's extractor (chrome-extension/src/lib/extractors/webview.ts),
- * signed, and hosted at `${API_BASE}/extractor/v1.json`.
+ * signed, and hosted at `${API_BASE}/extractor/v${PROTOCOL}.json`.
  *
- * - getExtractorScript() returns the best verified script we have: the newest of
- *   the copy bundled in the app and the last one downloaded.
+ * - getStreamingExtractorScript() returns the best verified script we have (the
+ *   newest of the copy bundled in the app and the last one downloaded), set up
+ *   for protocol 2. Pass it as the WebView's injectedJavaScriptBeforeContentLoaded:
+ *   it starts at document start and posts METADATA_PARTIAL updates as title,
+ *   image and price appear, then one final METADATA_RESULT or METADATA_ERROR.
+ *   Read messages with parseExtractorMessage().
  * - startExtractorUpdates() loads the cached download, then checks for a newer
  *   one on launch and whenever the app returns to the foreground (at most every
  *   REFRESH_INTERVAL_MS). The request carries nothing about the user.
@@ -24,8 +28,11 @@ import { AppState } from 'react-native';
 import { bundledExtractor } from './extractorBundle.generated';
 import { EXTRACTOR_PUBLIC_KEY } from './extractorPublicKey';
 
-/** The script ↔ app message contract this build understands. */
-const PROTOCOL = 1;
+/**
+ * The script ↔ app message contract this build understands. 1.3.x apps speak
+ * protocol 1 and fetch v1.json; the same script is published for both.
+ */
+const PROTOCOL = 2;
 const API_BASE = process.env.EXPO_PUBLIC_APP_URL ?? 'https://tote.tools';
 const MANIFEST_URL = `${API_BASE}/extractor/v${PROTOCOL}.json`;
 const CACHE_KEY = `tote:extractor:v${PROTOCOL}`;
@@ -48,9 +55,50 @@ let lastRefreshAt = 0;
 let refreshing: Promise<void> | null = null;
 let started = false;
 
-/** The script to pass to `injectJavaScript()`. */
-export function getExtractorScript(): string {
-  return current.script;
+/** The script for `injectedJavaScriptBeforeContentLoaded`, in protocol-2 mode. */
+export function getStreamingExtractorScript(): string {
+  return `window.__toteExtractorProtocol = ${PROTOCOL};\n${current.script}`;
+}
+
+/** The fields of an extraction the app reads. */
+export type ExtractedMetadata = {
+  url?: string;
+  title?: string;
+  description?: string;
+  imageUrl?: string;
+  price?: string;
+  currency?: string;
+  brand?: string;
+};
+
+export type ExtractorMessage =
+  /** More fields have appeared; another message follows. */
+  | { type: 'METADATA_PARTIAL'; data: ExtractedMetadata }
+  /** Final: no more messages for this page load. */
+  | { type: 'METADATA_RESULT'; data: ExtractedMetadata }
+  | { type: 'METADATA_ERROR'; error: string };
+
+/** Parse a WebView message from the extractor; null for anything else. */
+export function parseExtractorMessage(raw: string): ExtractorMessage | null {
+  let msg: unknown;
+  try {
+    msg = JSON.parse(raw);
+  } catch {
+    return null; // Not JSON: some other script on the page posted it.
+  }
+  const m = msg as { type?: unknown; data?: unknown; error?: unknown } | null;
+  if (!m || typeof m !== 'object') return null;
+  if (
+    (m.type === 'METADATA_PARTIAL' || m.type === 'METADATA_RESULT') &&
+    m.data &&
+    typeof m.data === 'object'
+  ) {
+    return { type: m.type, data: m.data as ExtractedMetadata };
+  }
+  if (m.type === 'METADATA_ERROR') {
+    return { type: 'METADATA_ERROR', error: String(m.error) };
+  }
+  return null;
 }
 
 /** Version of the script in use (for diagnostics). */

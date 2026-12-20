@@ -24,7 +24,10 @@ import {
   fetchCollections,
   getTokenWithRetry,
 } from '../lib/api';
-import { getExtractorScript } from '../lib/extractor';
+import {
+  getStreamingExtractorScript,
+  parseExtractorMessage,
+} from '../lib/extractor';
 import { formatPrice } from '../lib/formatPrice';
 import { normalizeUrl } from '../lib/normalizeUrl';
 import { CollectionPicker } from './CollectionPicker';
@@ -40,6 +43,12 @@ interface Metadata {
 }
 
 type Stage = 'loading' | 'preview' | 'saving' | 'done';
+
+/**
+ * A save tapped while the price (or anything else) is still loading waits this
+ * long for the extractor's final result, then saves what it has.
+ */
+const FINAL_RESULT_WAIT_MS = 3000;
 
 interface Props {
   url: string;
@@ -63,6 +72,10 @@ export function SaveProductSheet({
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [stage, setStage] = useState<Stage>('loading');
   const [metadata, setMetadata] = useState<Metadata | null>(null);
+  // True until the extractor's final message (or a load error) for this URL.
+  const [extracting, setExtracting] = useState(true);
+  // A save is waiting on the final result ("Finishing…").
+  const [finishing, setFinishing] = useState(false);
   const [applyToRemaining, setApplyToRemaining] = useState(false);
   const [collections, setCollections] = useState<Collection[]>([]);
   const [sections, setSections] = useState<Record<string, CollectionNode[]>>(
@@ -71,8 +84,11 @@ export function SaveProductSheet({
   const [savedCollection, setSavedCollection] = useState<Collection | null>(
     null,
   );
-  const webViewRef = useRef<WebView>(null);
   const hasAutoSavedRef = useRef<string | null>(null);
+  // Mirrors of state for handleSave, which reads them after awaiting.
+  const metadataRef = useRef<Metadata | null>(null);
+  const extractingRef = useRef(true);
+  const finalWaitersRef = useRef<(() => void)[]>([]);
 
   const autoApplyCollection = autoApplyCollectionId
     ? (collections.find((item) => item.id === autoApplyCollectionId) ?? null)
@@ -80,7 +96,13 @@ export function SaveProductSheet({
 
   useEffect(() => {
     setStage('loading');
+    metadataRef.current = null;
     setMetadata(null);
+    extractingRef.current = true;
+    setExtracting(true);
+    setFinishing(false);
+    // A save still waiting on the previous URL goes ahead with what it had.
+    for (const release of finalWaitersRef.current.splice(0)) release();
     setApplyToRemaining(!!autoApplyCollectionId && queueRemaining > 0);
     hasAutoSavedRef.current = null;
     loadCollections();
@@ -122,24 +144,56 @@ export function SaveProductSheet({
     handleSave(autoApplyCollection);
   }, [autoApplyCollection, autoApplyCollectionId, metadata, stage, url]);
 
-  function handleMessage(event: WebViewMessageEvent) {
-    try {
-      const msg = JSON.parse(event.nativeEvent.data);
-      if (msg.type === 'METADATA_RESULT') {
-        setMetadata(msg.data);
-        setStage('preview');
-      } else {
-        setMetadata({ url });
-        setStage('preview');
-      }
-    } catch {
-      setMetadata({ url });
-      setStage('preview');
-    }
+  function updateMetadata(next: Metadata | null) {
+    metadataRef.current = next;
+    setMetadata(next);
   }
 
-  function handleLoadEnd() {
-    webViewRef.current?.injectJavaScript(getExtractorScript());
+  function releaseFinalWaiters() {
+    for (const release of finalWaitersRef.current.splice(0)) release();
+  }
+
+  /** The extractor is done with this page: no more updates will come. */
+  function markFinal() {
+    extractingRef.current = false;
+    setExtracting(false);
+    releaseFinalWaiters();
+  }
+
+  /** Resolves on the final result, or after `ms` with whatever we have. */
+  function waitForFinal(ms: number): Promise<void> {
+    if (!extractingRef.current) return Promise.resolve();
+    return new Promise((resolve) => {
+      const timer = setTimeout(resolve, ms);
+      finalWaitersRef.current.push(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+  }
+
+  // The extractor posts METADATA_PARTIAL as title, image and price appear,
+  // then one METADATA_RESULT. The preview shows from the first message on.
+  function handleMessage(event: WebViewMessageEvent) {
+    const msg = parseExtractorMessage(event.nativeEvent.data);
+    if (!msg || !extractingRef.current) return;
+    if (msg.type === 'METADATA_ERROR') {
+      console.warn('[SaveProductSheet] extraction failed:', msg.error);
+      if (!metadataRef.current) updateMetadata({ url });
+      markFinal();
+    } else {
+      updateMetadata({ ...msg.data, url: msg.data.url ?? url });
+      if (msg.type === 'METADATA_RESULT') markFinal();
+    }
+    setStage((current) => (current === 'loading' ? 'preview' : current));
+  }
+
+  // The page failed to load, so the extractor never runs: save the bare URL.
+  function handleLoadError() {
+    if (!extractingRef.current) return;
+    if (!metadataRef.current) updateMetadata({ url });
+    markFinal();
+    setStage((current) => (current === 'loading' ? 'preview' : current));
   }
 
   async function handleSave(
@@ -147,10 +201,19 @@ export function SaveProductSheet({
     slot?: CollectionNode,
     nextApplyCollectionId?: string | null,
   ) {
-    if (!metadata) return;
+    const before = metadataRef.current;
+    if (!before) return;
     setStage('saving');
 
     try {
+      if (extractingRef.current) {
+        setFinishing(true);
+        await waitForFinal(FINAL_RESULT_WAIT_MS);
+        setFinishing(false);
+      }
+      // Null only if the sheet moved on to another URL meanwhile.
+      const metadata = metadataRef.current ?? before;
+
       const token = await getTokenWithRetry(getToken);
       if (!token) {
         setStage('preview');
@@ -254,9 +317,11 @@ export function SaveProductSheet({
             <Text style={styles.headerTitle}>
               {stage === 'loading'
                 ? 'Reading page…'
-                : stage === 'saving' || stage === 'done'
-                  ? 'Saved ✓'
-                  : 'Save to Tote'}
+                : finishing
+                  ? 'Saving…'
+                  : stage === 'saving' || stage === 'done'
+                    ? 'Saved ✓'
+                    : 'Save to Tote'}
             </Text>
             {queueRemaining > 0 && stage === 'preview' && (
               <View style={styles.queueRow}>
@@ -289,19 +354,27 @@ export function SaveProductSheet({
           </TouchableOpacity>
         </View>
 
-        {/* WebView — visible while extracting, hidden once metadata is ready */}
-        {stage === 'loading' && (
-          <View style={styles.webViewContainer}>
-            <View style={styles.urlBar}>
-              <Text style={styles.urlBarText} numberOfLines={1}>
-                {url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]}
-              </Text>
-            </View>
+        {/* WebView — visible until the first extracted fields arrive, then kept
+            loading off-screen until the final result. One element throughout:
+            remounting it would reload the page. */}
+        {extracting && (
+          <View
+            style={
+              stage === 'loading' ? styles.webViewContainer : styles.offscreen
+            }
+          >
+            {stage === 'loading' && (
+              <View style={styles.urlBar}>
+                <Text style={styles.urlBarText} numberOfLines={1}>
+                  {url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]}
+                </Text>
+              </View>
+            )}
             <WebView
-              ref={webViewRef}
               source={{ uri: url }}
-              onLoadEnd={handleLoadEnd}
+              injectedJavaScriptBeforeContentLoaded={getStreamingExtractorScript()}
               onMessage={handleMessage}
+              onError={handleLoadError}
               javaScriptEnabled
               domStorageEnabled
               userAgent="Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
@@ -330,10 +403,17 @@ export function SaveProductSheet({
                   <Text style={styles.productTitle} numberOfLines={2}>
                     {metadata.title ?? metadata.url}
                   </Text>
-                  {metadata.price && (
+                  {metadata.price ? (
                     <Text style={styles.productPrice}>
                       {formatPrice(metadata.price)}
                     </Text>
+                  ) : (
+                    extracting && (
+                      <View
+                        style={styles.pricePlaceholder}
+                        accessibilityLabel="Loading price"
+                      />
+                    )
                   )}
                 </View>
               </View>
@@ -374,6 +454,9 @@ export function SaveProductSheet({
               {stage === 'saving' && (
                 <View style={styles.savingRow}>
                   <ActivityIndicator color="#6366f1" />
+                  {finishing && (
+                    <Text style={styles.finishingText}>Finishing…</Text>
+                  )}
                 </View>
               )}
               {stage === 'done' && (
@@ -483,6 +566,28 @@ const styles = StyleSheet.create({
   webViewContainer: {
     height: 260,
     overflow: 'hidden',
+  },
+  // Keeps the page loading (and the extractor running) without showing it.
+  // WKWebView ignores width/height 0, so push it off-screen instead.
+  offscreen: {
+    position: 'absolute',
+    left: -9999,
+    top: -9999,
+    width: 1,
+    height: 1,
+    overflow: 'hidden',
+  },
+  pricePlaceholder: {
+    marginTop: 6,
+    width: 64,
+    height: 14,
+    borderRadius: 4,
+    backgroundColor: '#e5e7eb',
+  },
+  finishingText: {
+    marginTop: 8,
+    fontSize: 13,
+    color: '#6b7280',
   },
   urlBar: {
     paddingHorizontal: 16,

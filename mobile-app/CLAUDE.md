@@ -229,12 +229,20 @@ Auth is shared via Keychain access group `group.tools.tote.app`.
 
 ## WebView Extractor
 
-`SaveProductSheet`, `HeadlessExtractor` and `CollectionDetailScreen` inject
-`getExtractorScript()` from `src/lib/extractor.ts`, never a hardcoded script. It is the
-newest signed copy of the extractor: either the one bundled in the app
+`SaveProductSheet`, `HeadlessExtractor` and `CollectionDetailScreen` pass
+`getStreamingExtractorScript()` from `src/lib/extractor.ts` as the WebView's
+`injectedJavaScriptBeforeContentLoaded`, never a hardcoded script. It is the newest
+signed copy of the extractor: either the one bundled in the app
 (`src/lib/extractorBundle.generated.ts`, generated; don't edit) or one downloaded from
-`tote.tools/extractor/v1.json`. Extractor fixes ship from `chrome-extension/` with
+`tote.tools/extractor/v2.json`. Extractor fixes ship from `chrome-extension/` with
 `pnpm extractor:release` and a push, with no app release. See the root `CLAUDE.md`.
+
+The app speaks **protocol 2**: the script starts at document start and posts
+`METADATA_PARTIAL` as title, image and price appear, then one final
+`METADATA_RESULT` (or `METADATA_ERROR`). Read messages with `parseExtractorMessage()`.
+`SaveProductSheet` shows the preview from the first partial; background jobs act only
+on the final result. Apps before 1.4 speak protocol 1 (inject on load end, one message)
+and fetch `v1.json`, which carries the same script.
 
 ## Invite Links
 

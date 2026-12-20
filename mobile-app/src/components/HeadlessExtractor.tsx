@@ -10,7 +10,10 @@ import { useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { updateNode } from '../lib/api';
-import { getExtractorScript } from '../lib/extractor';
+import {
+  getStreamingExtractorScript,
+  parseExtractorMessage,
+} from '../lib/extractor';
 
 export type EnrichJob = {
   nodeId: string;
@@ -28,7 +31,6 @@ export function HeadlessExtractor({
   token: string;
   onDone: () => void;
 }) {
-  const webViewRef = useRef<WebView>(null);
   const doneRef = useRef(false);
 
   function finish() {
@@ -37,21 +39,13 @@ export function HeadlessExtractor({
     onDone();
   }
 
-  function handleLoadEnd() {
-    webViewRef.current?.injectJavaScript(getExtractorScript());
-  }
-
   async function handleMessage(event: WebViewMessageEvent) {
+    const msg = parseExtractorMessage(event.nativeEvent.data);
+    // Partial updates only matter to a visible preview; wait for the final one.
+    if (!msg || msg.type === 'METADATA_PARTIAL') return;
     try {
-      const msg = JSON.parse(event.nativeEvent.data);
       if (msg.type === 'METADATA_RESULT') {
-        const data = msg.data as {
-          title?: string;
-          imageUrl?: string;
-          price?: string;
-          currency?: string;
-          description?: string;
-        };
+        const data = msg.data;
         // Only update if we extracted a real title (not the URL itself)
         if (data.title && data.title !== job.url) {
           await updateNode(token, job.collectionId, job.nodeId, {
@@ -66,8 +60,9 @@ export function HeadlessExtractor({
           });
         }
       }
-    } catch {
-      // Best-effort — if extraction or update fails, the node keeps its current state
+    } catch (error) {
+      // Best-effort: the node keeps its URL-only state and stays editable.
+      console.warn('[HeadlessExtractor] enrichment failed:', error);
     }
     finish();
   }
@@ -75,9 +70,8 @@ export function HeadlessExtractor({
   return (
     <View style={styles.offscreen}>
       <WebView
-        ref={webViewRef}
         source={{ uri: job.url }}
-        onLoadEnd={handleLoadEnd}
+        injectedJavaScriptBeforeContentLoaded={getStreamingExtractorScript()}
         onMessage={handleMessage}
         onError={finish}
         javaScriptEnabled

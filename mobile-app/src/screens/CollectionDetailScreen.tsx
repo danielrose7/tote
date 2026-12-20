@@ -64,7 +64,10 @@ import {
   fetchCollectionDetail,
   getTokenWithRetry,
 } from '../lib/api';
-import { getExtractorScript } from '../lib/extractor';
+import {
+  getStreamingExtractorScript,
+  parseExtractorMessage,
+} from '../lib/extractor';
 import { formatPrice } from '../lib/formatPrice';
 import {
   IDEAL_TILE_WIDTH,
@@ -141,7 +144,6 @@ function ProductRefresher({
   getToken: () => Promise<string | null>;
   onDone: (updated?: Partial<CollectionNode>) => void;
 }) {
-  const webViewRef = useRef<WebView>(null);
   const url = item.properties.url;
 
   if (!url) {
@@ -149,50 +151,48 @@ function ProductRefresher({
     return null;
   }
 
-  function handleLoadEnd() {
-    webViewRef.current?.injectJavaScript(getExtractorScript());
-  }
-
   async function handleMessage(event: WebViewMessageEvent) {
-    try {
-      const msg = JSON.parse(event.nativeEvent.data);
-      if (msg.type === 'METADATA_RESULT') {
-        const d = msg.data;
-        const updatedProperties = {
-          ...item.properties,
-          url,
-          ...(d.imageUrl ? { imageUrl: d.imageUrl } : {}),
-          ...(d.price ? { price: d.price } : {}),
-          ...(d.description ? { description: d.description } : {}),
-        };
-        const updatedTitle = d.title || item.title;
-        try {
-          const token = await getTokenWithRetry(getToken);
-          if (token) {
-            const { version } = await updateNode(token, collectionId, item.id, {
-              expectedVersion: item.version,
-              title: updatedTitle,
-              properties: updatedProperties,
-            });
-            onDone({
-              title: updatedTitle,
-              properties: updatedProperties,
-              version,
-            });
-            return;
-          }
-        } catch {}
+    const msg = parseExtractorMessage(event.nativeEvent.data);
+    // Partial updates only matter to a visible preview; wait for the final one.
+    if (!msg || msg.type === 'METADATA_PARTIAL') return;
+    if (msg.type === 'METADATA_RESULT') {
+      const d = msg.data;
+      const updatedProperties = {
+        ...item.properties,
+        url,
+        ...(d.imageUrl ? { imageUrl: d.imageUrl } : {}),
+        ...(d.price ? { price: d.price } : {}),
+        ...(d.description ? { description: d.description } : {}),
+      };
+      const updatedTitle = d.title || item.title;
+      try {
+        const token = await getTokenWithRetry(getToken);
+        if (token) {
+          const { version } = await updateNode(token, collectionId, item.id, {
+            expectedVersion: item.version,
+            title: updatedTitle,
+            properties: updatedProperties,
+          });
+          onDone({
+            title: updatedTitle,
+            properties: updatedProperties,
+            version,
+          });
+          return;
+        }
+      } catch (error) {
+        // Best-effort: the item keeps its current details.
+        console.warn('[ProductRefresher] refresh failed:', error);
       }
-    } catch {}
+    }
     onDone();
   }
 
   return (
     <View style={styles.hidden}>
       <WebView
-        ref={webViewRef}
         source={{ uri: url }}
-        onLoadEnd={handleLoadEnd}
+        injectedJavaScriptBeforeContentLoaded={getStreamingExtractorScript()}
         onMessage={handleMessage}
         javaScriptEnabled
         domStorageEnabled
